@@ -199,3 +199,25 @@ Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers
     - Consumers must keep public npm as their default registry and scope only `@diadem` to Verdaccio.
     - The publish warning about `bin` was only npm normalizing `./dist/cli.js` to `dist/cli.js` (applied via `npm pkg fix`); the published manifest kept the bin.
   - ~~LICENSE file~~: added later (MIT, copyright Shalar).
+
+## 2026-11-24: Postgres semantics on SQLite (verification)
+
+`test/integration/postgres-semantics.test.ts` defines the original README's `AuditLog` once, using MikroORM's portable types (`uuid`, `json`, `datetime` with `length: 3`, `boolean`, `decimal(12,2)`, nullable `text`). The test generates migrations with the generator, applies them with `migrate()`, and round-trips data on all three dialects. It runs with the process time zone set to `Pacific/Auckland` (UTC+13) to catch any timestamp shifting.
+
+| Postgres semantics | Postgres DDL | SQLite storage | Round trip on SQLite |
+|---|---|---|---|
+| UUID primary key | `uuid` | `text` | exact |
+| JSONB (nested, unicode, quotes, null) | `jsonb` | `json` (text; `json_extract` works) | exact |
+| TIMESTAMPTZ with ms | `timestamptz(3)` | integer epoch ms | exact, same instant regardless of time zone |
+| boolean | `boolean` | integer 0/1 | exact, read back as a JS `boolean` |
+| NULL | `null` | `null` | exact |
+| numeric(12,2) | `numeric(12,2)` | NUMERIC affinity, stored as a float | **lossy** |
+
+Boolean filters, NULL filters, ordering and range queries on timestamps behave identically.
+
+**Known limitation: decimals on SQLite.**
+- SQLite has no exact decimal type.
+- `1234.50` reads back as `"1234.5"`, and `123456789012345678.91` as `"123456789012345680"`.
+- Postgres and MariaDB return all values exactly.
+- Apps needing exact amounts (money) on SQLite should store integer minor units (`bigint` cents) or a string. A custom MikroORM type that maps to `text` on SQLite only is possible, but it would break numeric ordering and aggregation there. That's an app-level choice, so the package doesn't impose it.
+- A test documents the current behaviour, so a change in MikroORM or SQLite would be noticed.

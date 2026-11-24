@@ -69,6 +69,8 @@ The generator needs every target dialect's driver installed (devDependencies are
 
 Each migration runs in its own transaction, so a failure leaves every earlier migration applied and recorded on all three databases. The thrown `DatabaseMigrationError` names the migration that failed.
 
+Entities are written once with MikroORM's portable types and keep PostgreSQL semantics on every dialect. UUIDs, JSON (`jsonb` on Postgres), timestamps with time zone (stored as epoch milliseconds on SQLite), booleans and NULL round-trip exactly on SQLite and MariaDB. The exception is `decimal`/`numeric` on SQLite, which is stored as floating point and loses precision. Store exact amounts as integer minor units, or as strings, if SQLite is a target.
+
 Connection URLs accept `?sslmode=disable|require|verify-full` (and `?schema=` for Postgres). Any other parameter is rejected rather than silently ignored. `connect()` never creates a missing database unless you pass `orm: { ensureDatabase: true }`.
 
 ## Requirements
