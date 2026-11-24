@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Connects @diadem apps to PostgreSQL, MariaDB or SQLite via MikroORM: connection-string driver selection, setup verification, health checks and per-dialect migrations.",
   "license": "MIT",
+  "author": "Shalar",
   "type": "module",
   "sideEffects": [
     "./dist/cli.js"
@@ -27,7 +28,8 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsup",

@@ -195,4 +195,4 @@ Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers
   - MikroORM 7.2.8's own `EntitySerializer.d.ts` fails under `exactOptionalPropertyTypes` without `skipLibCheck`. A bare `import type { MikroORM } from '@mikro-orm/core'` reproduces it, so this is upstream. Apps using `exactOptionalPropertyTypes` need `skipLibCheck: true`, which this repo also uses.
 - **Not done:**
   - **Verdaccio:** no local registry is running here. `publishConfig.registry` points at `http://localhost:4873/`, and the tarball check above covers what a registry install would exercise.
-  - **LICENSE file:** `package.json` says MIT, but there's no LICENSE file. The copyright holder is the owner's decision.
+  - ~~LICENSE file~~: added later (MIT, copyright Shalar).
