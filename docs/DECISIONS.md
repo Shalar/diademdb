@@ -52,3 +52,26 @@ Generated DDL for the same entity: uuid PK, string, json, datetime, boolean.
   - `tsconfig.build.json` covers `src/` only and is used by tsup for declarations.
 - **Integration databases via docker compose in CI too, not service containers.** Service containers can't mount the repo's init scripts, which create the read-only users the permission tests need. One compose file keeps local runs and CI identical.
 - **`publishConfig.registry` points at local Verdaccio**, so an accidental `npm publish` can't reach the public registry.
+
+## 2026-11-23: Phase 2 (URLs, drivers, errors, redaction)
+
+- **Query parameters are parsed by us or rejected.**
+  - MikroORM takes only host, port, user, password, database and `?schema` from `clientUrl`, and silently drops everything else. `postgres://…?sslmode=require` would therefore connect *without TLS*.
+  - The parser accepts `sslmode` (`disable`, `require`, `verify-full`) for Postgres and MariaDB, plus `schema` for Postgres. It rejects every other parameter.
+  - Parsed parameters are stripped from the `clientUrl` handed to MikroORM. Phase 3 maps `tls` to each driver's `ssl` option.
+  - `verify-ca` and libpq's `prefer`/`allow` are rejected: Node's TLS can't express them faithfully.
+- **SQLite URL grammar:**
+  - `sqlite::memory:` is in-memory.
+  - `sqlite:rel/path.db` resolves against a base directory, which defaults to the working directory.
+  - `sqlite:/abs.db` and `sqlite:///abs.db` are absolute.
+  - `sqlite://name` is rejected as ambiguous, and SQLite URLs take no query parameters or fragments.
+- **Errors never echo the URL.** Parse errors name the scheme or problem only.
+  - An unsupported parameter's *name* is shown only if it looks like an identifier and doesn't contain the password. A credential pasted into the query string must not leak.
+  - `new URL()`'s own error text is never surfaced.
+- **Causes are sanitized copies.** `SecretRedactor.sanitize()` produces a `SanitizedError` that keeps only the name, message, `code`, stack and cause chain (depth ≤ 5), all redacted. Raw driver errors can carry config objects with passwords, so they're never attached. `AggregateError`s, which `pg` raises when every resolved address fails, are flattened into the message.
+- **Redaction has two layers.** Known secrets are replaced in raw, percent-encoded and decoded forms. On top of that, any `scheme://user:password@` is masked even when the password isn't known.
+- **Driver loading uses dynamic `import()` with typed failure modes:**
+  - Package absent: `DatabaseDriverMissingError`, with `npm install <pkg>@<core version>`, because v7 needs exact version matches.
+  - A dependency of the driver absent, a native binding broken (hint: `npm rebuild better-sqlite3`), or the expected export missing because of version skew: `DatabaseDriverLoadError`.
+- **Testing a missing package needs a real child `node` process.** Vitest rewrites dynamic imports and falls back to the project's `node_modules`, so in-process "missing package" probes always resolve.
+- **Open for Phase 3:** confirm that IPv6 hosts in bracket form (`[::1]`) survive MikroORM's `clientUrl` handling for `pg` and `mysql2`.

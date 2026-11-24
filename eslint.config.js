@@ -34,7 +34,11 @@ export default defineConfig(
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/naming-convention": [
         "error",
-        { selector: ["method", "property", "parameterProperty", "accessor"], modifiers: ["public"], format: ["camelCase"] },
+        {
+          selector: ["classMethod", "classProperty", "parameterProperty", "classicAccessor"],
+          modifiers: ["public"],
+          format: ["camelCase"],
+        },
         { selector: "typeLike", format: ["PascalCase"] },
         { selector: "interface", format: ["PascalCase"], custom: { regex: "^I[A-Z]", match: false } },
       ],

@@ -14,7 +14,7 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** scaffold only. The connector is being built in phases; see [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** in progress. Connection-URL parsing, driver loading and typed errors are done; `DatabaseConnector` is next. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Requirements
 
