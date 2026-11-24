@@ -6,7 +6,8 @@ import { openConnection } from "./connection/open-connection.js";
 import type { ConnectOptions, HealthCheckOptions, HealthStatus, RetryPolicy } from "./connector-types.js";
 import type { Dialect } from "./dialect.js";
 import { DriverLoader } from "./drivers/driver-loader.js";
-import { DatabaseConnectionError } from "./errors.js";
+import { DatabaseConnectionError, DatabaseError } from "./errors.js";
+import { MigrationRunner, type MigrateOptions, type MigrationResult } from "./migrations/migration-runner.js";
 import { SecretRedactor } from "./security/secret-redactor.js";
 import { ConnectionUrlParser } from "./url/connection-url-parser.js";
 import { DatabaseVerifier } from "./verification/database-verifier.js";
@@ -40,10 +41,31 @@ export class DatabaseConnector {
   private readonly connected = new WeakMap<MikroORM, { dialect: Dialect; redactor: SecretRedactor }>();
 
   private readonly verifier: DatabaseVerifier;
+  private readonly migrationRunner: MigrationRunner;
 
   public constructor(options: DatabaseConnectorOptions = {}) {
-    this.urlParser = new ConnectionUrlParser(options.baseDirectory);
+    const baseDirectory = options.baseDirectory ?? process.cwd();
+    this.urlParser = new ConnectionUrlParser(baseDirectory);
     this.verifier = new DatabaseVerifier(this.urlParser, this.driverLoader);
+    this.migrationRunner = new MigrationRunner(baseDirectory);
+  }
+
+  /**
+   * Applies the connected dialect's pending migrations, from `<basePath>/<dialect>/` or from
+   * `migrationsList`. Each migration runs in its own transaction, so every migration that
+   * succeeded stays applied and recorded even if a later one fails.
+   *
+   * @throws {DatabaseMigrationError} naming the migration that failed, or with
+   *   `migrationName: undefined` when the folder is missing or migrations can't be loaded.
+   * @throws {DatabaseError} if `orm` uses a driver this package doesn't support.
+   */
+  public async migrate(orm: MikroORM<AbstractSqlDriver>, options: MigrateOptions): Promise<MigrationResult> {
+    const known = this.connected.get(orm);
+    const dialect = known?.dialect ?? DatabaseConnector.dialectOf(orm);
+    if (dialect === undefined) {
+      throw new DatabaseError("migrate() needs an ORM using the PostgreSQL, MariaDB or SQLite driver.");
+    }
+    return this.migrationRunner.migrate(orm, dialect, options, known?.redactor ?? DatabaseConnector.redactorFor(orm));
   }
 
   /**

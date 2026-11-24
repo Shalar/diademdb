@@ -14,7 +14,7 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** in progress. `connect()`, `checkHealth()` and `verify()` are done; `migrate()` and the migration generator are next. See [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** in progress. `connect()`, `checkHealth()`, `verify()` and `migrate()` are done; the development migration generator is next. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Usage
 
@@ -51,6 +51,15 @@ for (const check of report.orderedChecks) {
 ```
 
 The checks are connection, credentials, server version (Postgres ≥ 15, MariaDB ≥ 10.11 and SQLite ≥ 3.35 by default), permissions (a scratch table is created and always dropped) and a JSON round trip.
+
+Migrations belong to the app, with one subfolder per dialect:
+
+```ts
+// migrations/postgresql/*.js, migrations/mariadb/*.js, migrations/sqlite/*.js
+const { applied } = await connector.migrate(orm, { basePath: "migrations" });
+```
+
+Each migration runs in its own transaction, so a failure leaves every earlier migration applied and recorded on all three databases. The thrown `DatabaseMigrationError` names the migration that failed.
 
 Connection URLs accept `?sslmode=disable|require|verify-full` (and `?schema=` for Postgres). Any other parameter is rejected rather than silently ignored. `connect()` never creates a missing database unless you pass `orm: { ensureDatabase: true }`.
 

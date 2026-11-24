@@ -1,7 +1,7 @@
 /**
  * @diadem/db public entry point.
  *
- * `DatabaseConnector.migrate()` and the migration generator are added in Phases 5–6. See docs/DECISIONS.md.
+ * The development-only migration generator is added in Phase 6. See docs/DECISIONS.md.
  */
 export { DatabaseConnector } from "./database-connector.js";
 export type { DatabaseConnectorOptions } from "./database-connector.js";
@@ -15,6 +15,8 @@ export type {
 } from "./connector-types.js";
 export type { PassThroughOrmOptions } from "./connection/mikro-orm-settings.js";
 export type { ConnectionFailureKind } from "./connection/connection-failure.js";
+
+export type { MigrateOptions, MigrationResult, MigrationsByDialect } from "./migrations/migration-runner.js";
 
 export { DEFAULT_MINIMUM_VERSIONS } from "./verification/verification-types.js";
 export type {

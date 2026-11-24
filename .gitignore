@@ -8,3 +8,4 @@ coverage/
 *.db
 .env
 .env.*
+test/.tmp/

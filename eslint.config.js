@@ -4,7 +4,8 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["dist/**", "coverage/**", "node_modules/**"] },
+  // Migration fixtures are plain ESM in the shape the generator emits, outside the TS project.
+  { ignores: ["dist/**", "coverage/**", "node_modules/**", "test/fixtures/**"] },
 
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,

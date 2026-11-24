@@ -137,3 +137,20 @@ Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers
   - Postgres returns parsed `jsonb`. MariaDB's JSON is LONGTEXT and returns text, as does SQLite. Text results are `JSON.parse`d and compared with `isDeepStrictEqual`, so jsonb key reordering doesn't matter.
 - **Test fixtures for permission failures:** each server's read-only user, plus a `chmod 0444` SQLite file. SQLite silently opens unwritable files read-only, then `create table` fails with `SQLITE_READONLY`. That test is skipped under root, which ignores file modes.
 - **Default minimums can't be tested against older servers in CI.** "Below the default minimum" is covered by unit tests of `evaluateServerVersion` with real version strings (Postgres 14.13, MariaDB 10.6.21, SQLite 3.34.1, MySQL 8.4.3). The integration tests cover a caller's higher and lower minimums against live servers.
+
+## 2026-11-23: Phase 5 (`migrate()`)
+
+- **API:**
+  - `migrate(orm, { basePath })` reads `<basePath>/<dialect>/`.
+  - `migrate(orm, { migrationsList: { [dialect]: [...] } })` serves apps bundled into one file, which can't discover migration files at runtime.
+  - It returns `{ dialect, applied: string[], source }`.
+  - The dialect comes from `connect()`'s registry, or from the driver class for ORMs created elsewhere.
+- **The Migrator's options are overridden for one run, then restored.** The Migrator copies `config.get('migrations')` in its constructor, so the runner sets path, glob and flags, constructs `new Migrator(orm.em.fork())`, and immediately restores the app's config. A test asserts the config is unchanged afterwards. No `Migrator` extension needs registering.
+- **No snapshots at runtime.** `snapshot: false` and `snapshotOnMigrate: false` are set, so `up()` never writes `.snapshot.json` into the app's folder. A test asserts the folder contents are unchanged.
+- **One transaction per migration (`allOrNothing: false`)**, verified against MariaDB 10.11 with MikroORM's default `allOrNothing: true`:
+  - Postgres and SQLite roll back the *whole batch* when a later migration fails.
+  - MariaDB commits DDL implicitly, so the earlier migration stays applied **and recorded**.
+  - The dialects would therefore disagree. With per-migration transactions, all three keep every migration before the failure applied and recorded, and the failing one isn't recorded. On MariaDB a failing migration's DDL may still be partially applied, which is inherent to MySQL-family DDL.
+- **Naming the failed migration:** the runner records the name from the Migrator's `migrating` event and clears it on `migrated`. Whatever's set when `up()` throws is the failed migration and goes into `DatabaseMigrationError.migrationName`. A missing folder or a bad `migrationsList` gives `migrationName: undefined` and says where it looked.
+- **Migration files are ESM `.js`.** Each `import`s `@mikro-orm/migrations`, so it must sit somewhere that package resolves from, i.e. inside the app. Tests therefore create temporary migration folders under the git-ignored `test/.tmp/`, not `/tmp`. From `/tmp` the import failed, which conveniently showed that the runner reports even that as a typed error naming the migration.
+- **Fresh databases per test:** `diadem_t_<random>` on Postgres and MariaDB (the MariaDB test user may create `diadem_%` databases, per `test/docker/mariadb-init.sql`), or a temp SQLite file. They're dropped in `afterEach`, and a check after the suite found none left behind.
