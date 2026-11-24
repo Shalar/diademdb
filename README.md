@@ -14,7 +14,7 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** in progress. `connect()` and `checkHealth()` are done; `verify()`, `migrate()` and the migration generator are next. See [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** in progress. `connect()`, `checkHealth()` and `verify()` are done; `migrate()` and the migration generator are next. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Usage
 
@@ -40,6 +40,17 @@ try {
   throw error;
 }
 ```
+
+For setup screens, `verify()` runs each check on a temporary connection and returns a typed report instead of throwing:
+
+```ts
+const report = await connector.verify({ url, minimumVersion: "16" }); // minimumVersion is optional
+for (const check of report.orderedChecks) {
+  console.log(check.status, check.name, check.message); // passed | failed | skipped | notApplicable
+}
+```
+
+The checks are connection, credentials, server version (Postgres ≥ 15, MariaDB ≥ 10.11 and SQLite ≥ 3.35 by default), permissions (a scratch table is created and always dropped) and a JSON round trip.
 
 Connection URLs accept `?sslmode=disable|require|verify-full` (and `?schema=` for Postgres). Any other parameter is rejected rather than silently ignored. `connect()` never creates a missing database unless you pass `orm: { ensureDatabase: true }`.
 

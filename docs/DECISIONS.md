@@ -108,3 +108,32 @@ Findings that changed the design:
 - **SQLite and retries:** missing-directory and not-a-database errors aren't retried, since they won't clear by themselves. `SQLITE_BUSY` is. There's no SQLite equivalent of "server not up yet", so the retry-success test runs on Postgres and MariaDB only.
 
 Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers and can forward, drop or stall connections. It simulates a database that appears late, a server dropping connections (to count attempts), and a hung server (for health timeouts), without stopping containers.
+
+## 2026-11-23: Phase 4 (`verify()`)
+
+- **Check order and skipping:**
+  - The order is connection → credentials → serverVersion → permissions → json.
+  - A check is `skipped` only when an earlier failure makes it impossible: no connection, failed authentication, or no scratch table.
+  - A failed version check doesn't skip permissions or JSON. They're independent, and a setup screen should show everything that's wrong at once.
+  - SQLite's credentials check is always `notApplicable`, which is distinct from `skipped`.
+- **Mapping connection failures to checks:**
+  - `authentication` means the server was reached, so connection `passed` and credentials `failed`.
+  - Every other kind fails the connection check: `unreachable`, `timeout`, `tls`, `databaseNotFound`, `sqliteFile`, `driver`, and `configuration` (an invalid URL).
+  - `databaseNotFound` counts as a connection failure because the *database* can't be reached, even though the server accepted the login.
+- **Nothing expected is thrown.** Invalid URLs, unsupported schemes and missing drivers all come back in the report. Only programmer errors throw `RangeError`: an unparseable `minimumVersion` such as `"latest"` or `">=15"`, or a non-positive timeout.
+- **Version probes:**
+  - Postgres: `current_setting('server_version')`, e.g. `15.20 (Debian …)`.
+  - MariaDB: `version()`, e.g. `10.11.19-MariaDB-ubu2204`.
+  - SQLite: `sqlite_version()`.
+  - A `mariadb`/`mysql` URL whose server version lacks the `MariaDB` marker is real MySQL and fails: its version numbers aren't comparable, and it isn't a supported target.
+  - Minimums are compared component-wise. A caller may set them higher or lower.
+- **Scratch table:**
+  - The table is `diadem_verify_<12 hex>`, created with a JSON column (`jsonb`, `json` or `json`), then dropped.
+  - The drop always runs once the table exists, even if the JSON step throws. A test injects that failure through `VerifierHooks`, an internal seam, and asserts no `diadem_verify_%` table remains.
+  - If the drop itself fails, permissions fails and the message names the table to remove.
+  - "Permission denied" is recognised as `42501` (pg), `ER_TABLEACCESS_DENIED_ERROR` (mysql2) or `SQLITE_READONLY`.
+- **JSON round trip:**
+  - The sample includes non-ASCII text (`Grüße ✓ 日本語`), floats, integers, booleans, null and nesting.
+  - Postgres returns parsed `jsonb`. MariaDB's JSON is LONGTEXT and returns text, as does SQLite. Text results are `JSON.parse`d and compared with `isDeepStrictEqual`, so jsonb key reordering doesn't matter.
+- **Test fixtures for permission failures:** each server's read-only user, plus a `chmod 0444` SQLite file. SQLite silently opens unwritable files read-only, then `create table` fails with `SQLITE_READONLY`. That test is skipped under root, which ignores file modes.
+- **Default minimums can't be tested against older servers in CI.** "Below the default minimum" is covered by unit tests of `evaluateServerVersion` with real version strings (Postgres 14.13, MariaDB 10.6.21, SQLite 3.34.1, MySQL 8.4.3). The integration tests cover a caller's higher and lower minimums against live servers.

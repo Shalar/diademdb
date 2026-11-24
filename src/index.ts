@@ -1,7 +1,7 @@
 /**
  * @diadem/db public entry point.
  *
- * `DatabaseConnector.verify()` and `.migrate()` are added in Phases 4–5. See docs/DECISIONS.md.
+ * `DatabaseConnector.migrate()` and the migration generator are added in Phases 5–6. See docs/DECISIONS.md.
  */
 export { DatabaseConnector } from "./database-connector.js";
 export type { DatabaseConnectorOptions } from "./database-connector.js";
@@ -15,6 +15,20 @@ export type {
 } from "./connector-types.js";
 export type { PassThroughOrmOptions } from "./connection/mikro-orm-settings.js";
 export type { ConnectionFailureKind } from "./connection/connection-failure.js";
+
+export { DEFAULT_MINIMUM_VERSIONS } from "./verification/verification-types.js";
+export type {
+  VerifyOptions,
+  VerificationReport,
+  VerificationChecks,
+  CheckName,
+  CheckStatus,
+  CheckResult,
+  ConnectionCheckDetails,
+  ServerVersionDetails,
+  PermissionsCheckDetails,
+  DatabaseProduct,
+} from "./verification/verification-types.js";
 
 export type { Dialect } from "./dialect.js";
 export { DIALECTS } from "./dialect.js";

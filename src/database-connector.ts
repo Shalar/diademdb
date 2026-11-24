@@ -1,27 +1,21 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { MikroORM } from "@mikro-orm/core";
+import type { MikroORM } from "@mikro-orm/core";
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
-import {
-  ConnectionFailureClassifier,
-  type ConnectionFailureClassification,
-} from "./connection/connection-failure.js";
-import { buildOrmOptions } from "./connection/mikro-orm-settings.js";
+import { ConnectionFailureClassifier } from "./connection/connection-failure.js";
+import { openConnection } from "./connection/open-connection.js";
 import type { ConnectOptions, HealthCheckOptions, HealthStatus, RetryPolicy } from "./connector-types.js";
 import type { Dialect } from "./dialect.js";
-import { DriverLoader, type SqlDriverConstructor } from "./drivers/driver-loader.js";
-import { DatabaseConnectionError, type SanitizedError } from "./errors.js";
+import { DriverLoader } from "./drivers/driver-loader.js";
+import { DatabaseConnectionError } from "./errors.js";
 import { SecretRedactor } from "./security/secret-redactor.js";
 import { ConnectionUrlParser } from "./url/connection-url-parser.js";
-import type { ConnectionTarget } from "./url/parsed-connection.js";
+import { DatabaseVerifier } from "./verification/database-verifier.js";
+import type { VerificationReport, VerifyOptions } from "./verification/verification-types.js";
 
 export interface DatabaseConnectorOptions {
   /** Directory that relative `sqlite:` paths resolve against. Default: the working directory. */
   readonly baseDirectory?: string;
 }
-
-type AttemptResult =
-  | { readonly ok: true; readonly orm: MikroORM<AbstractSqlDriver> }
-  | { readonly ok: false; readonly failure: ConnectionFailureClassification; readonly error: SanitizedError };
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
 const DEFAULT_HEALTH_TIMEOUT_MS = 5_000;
@@ -45,8 +39,23 @@ export class DatabaseConnector {
   /** Dialect and secrets of every ORM returned by `connect()`, for health checks. */
   private readonly connected = new WeakMap<MikroORM, { dialect: Dialect; redactor: SecretRedactor }>();
 
+  private readonly verifier: DatabaseVerifier;
+
   public constructor(options: DatabaseConnectorOptions = {}) {
     this.urlParser = new ConnectionUrlParser(options.baseDirectory);
+    this.verifier = new DatabaseVerifier(this.urlParser, this.driverLoader);
+  }
+
+  /**
+   * Checks a connection URL for a setup screen on a temporary connection that's always
+   * closed. Runs connection, credentials, server version, permissions (a scratch table that's
+   * always dropped) and JSON round-trip checks. Expected failures are returned in the report,
+   * never thrown.
+   *
+   * @throws {RangeError} only for invalid `options` (a malformed `minimumVersion` or timeout).
+   */
+  public async verify(options: VerifyOptions): Promise<VerificationReport> {
+    return this.verifier.verify(options);
   }
 
   /**
@@ -70,7 +79,14 @@ export class DatabaseConnector {
     let attempt = 0;
     for (;;) {
       attempt += 1;
-      const result = await this.attempt(target, driver, options, connectTimeoutMs, redactor);
+      const result = await openConnection({
+        target,
+        driver,
+        entities: options.entities,
+        connectTimeoutMs,
+        passThrough: options.orm,
+        redactor,
+      });
       if (result.ok) {
         this.connected.set(result.orm, { dialect: target.dialect, redactor });
         return result.orm;
@@ -142,39 +158,6 @@ export class DatabaseConnector {
     } finally {
       timeout.abort();
     }
-  }
-
-  private async attempt(
-    target: ConnectionTarget,
-    driver: SqlDriverConstructor,
-    options: ConnectOptions,
-    connectTimeoutMs: number,
-    redactor: SecretRedactor,
-  ): Promise<AttemptResult> {
-    let orm: MikroORM<AbstractSqlDriver>;
-    try {
-      orm = await MikroORM.init<AbstractSqlDriver>(
-        buildOrmOptions(target, driver, options.entities, connectTimeoutMs, options.orm),
-      );
-    } catch (error: unknown) {
-      // Init does not connect in v7, so this is a configuration or entity discovery problem.
-      return { ok: false, failure: { kind: "configuration", retryable: false }, error: redactor.sanitize(error) };
-    }
-
-    let failure: unknown;
-    try {
-      await orm.connect();
-      const check = await orm.checkConnection();
-      if (check.ok) {
-        return { ok: true, orm };
-      }
-      failure = check.error ?? new Error(check.reason);
-    } catch (error: unknown) {
-      failure = error;
-    }
-
-    await orm.close(true).catch(() => undefined);
-    return { ok: false, failure: this.classifier.classify(failure), error: redactor.sanitize(failure) };
   }
 
   private static validateRetry(retry: RetryPolicy): RetryPolicy {
