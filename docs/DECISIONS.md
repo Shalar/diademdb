@@ -75,3 +75,36 @@ Generated DDL for the same entity: uuid PK, string, json, datetime, boolean.
   - A dependency of the driver absent, a native binding broken (hint: `npm rebuild better-sqlite3`), or the expected export missing because of version skew: `DatabaseDriverLoadError`.
 - **Testing a missing package needs a real child `node` process.** Vitest rewrites dynamic imports and falls back to the project's `node_modules`, so in-process "missing package" probes always resolve.
 - **Open for Phase 3:** confirm that IPv6 hosts in bracket form (`[::1]`) survive MikroORM's `clientUrl` handling for `pg` and `mysql2`.
+
+## 2026-11-23: Phase 3 (`connect`, retries, `checkHealth`)
+
+Failure shapes recorded with MikroORM 7.2.8 against Postgres 15.20 and MariaDB 10.11.19, then encoded in `ConnectionFailureClassifier`:
+
+| Case | Postgres (`pg`) | MariaDB (`mysql2`) | Kind / retried? |
+|---|---|---|---|
+| Wrong password | `28P01` | `ER_ACCESS_DENIED_ERROR` (1045) | `authentication` / no |
+| Unknown database | `3D000` | `ER_BAD_DB_ERROR`, or `ER_DBACCESS_DENIED_ERROR` without grants | `databaseNotFound` / no |
+| Closed port | `ECONNREFUSED` | `ECONNREFUSED` | `unreachable` / yes |
+| Bad host | `ENOTFOUND` | `ENOTFOUND` | `unreachable` / yes (compose DNS can lag) |
+| Socket dropped | "Connection terminated unexpectedly" | `PROTOCOL_CONNECTION_LOST` | `unreachable` / yes |
+| TLS required, server has none | "The server does not support SSL connections" (no code) | `HANDSHAKE_NO_SSL_SUPPORT` | `tls` / no |
+| SQLite directory missing | `TypeError` "Cannot open database because the directory does not exist" | | `sqliteFile` / no |
+
+Findings that changed the design:
+
+- **`ensureDatabase` defaults to `true` and silently creates a missing database on connect.** Against our superuser test login, `postgres://…/nope_db` "succeeded" by creating `nope_db`. A URL typo in production would become a new, empty database. `connect()` defaults it to `false`; callers can opt in through `orm`. A test asserts the database isn't created.
+- **With `ensureDatabase: false`, `orm.connect()` doesn't throw for an unreachable server**, because the pool is lazy. The failure only surfaces from `orm.checkConnection()`, which returns `{ ok: false, error }` with the raw driver error. `connect()` treats `ok: false` as the failure.
+- **MikroORM passes IPv6 bracket hosts to the drivers unchanged.** `[::1]` produced `ENOTFOUND [::1]`. We pass `host` explicitly with the brackets removed.
+- **MikroORM prefers `MIKRO_ORM_*` env vars over values it derives from `clientUrl`.** We set `host`, `port` (defaulting to 5432/3306), `user`, `password`, `dbName` and `schema` explicitly, and a test sets hostile env vars to prove they're ignored.
+- **TLS is mapped explicitly:**
+  - `pg`: `ssl: false`, `{ rejectUnauthorized: false }` or `{ rejectUnauthorized: true }`.
+  - `mysql2`: no `ssl` for `disable`, otherwise the same objects.
+  - The URL's setting wins over caller `driverOptions`.
+  - Only the "server has no TLS" path is exercised by tests; certificate verification needs a TLS-enabled server, which the test containers don't have.
+- **Connect timeout:** default 10 s per attempt, as `pg` `connectionTimeoutMillis` and `mysql2` `connectTimeout`. `pg` has no connect timeout by default, so a black-holed host would hang forever.
+- **Sockets close asynchronously after `orm.close()`.** Handle counts taken immediately over-report. Tests poll until they settle (`test/support/open-handles.ts`).
+- **Force-closing with a stalled query in flight:** `mysql2`/Kysely re-throw the query's "Connection lost" from `orm.close()`. That's MikroORM's behaviour and outside this package. `checkHealth()` itself never throws.
+- **MikroORM's `debug` logging masks passwords itself.** A test guards this.
+- **SQLite and retries:** missing-directory and not-a-database errors aren't retried, since they won't clear by themselves. `SQLITE_BUSY` is. There's no SQLite equivalent of "server not up yet", so the retry-success test runs on Postgres and MariaDB only.
+
+Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers and can forward, drop or stall connections. It simulates a database that appears late, a server dropping connections (to count attempts), and a hung server (for health timeouts), without stopping containers.

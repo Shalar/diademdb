@@ -1,3 +1,4 @@
+import type { ConnectionFailureKind } from "./connection/connection-failure.js";
 import type { Dialect } from "./dialect.js";
 
 /**
@@ -65,6 +66,10 @@ export class DatabaseConnectionError extends DatabaseError {
 
   public constructor(
     public readonly dialect: Dialect,
+    /** Why the last attempt failed. */
+    public readonly kind: ConnectionFailureKind,
+    /** How many connection attempts were made before giving up. */
+    public readonly attempts: number,
     message: string,
     options?: DatabaseErrorOptions,
   ) {

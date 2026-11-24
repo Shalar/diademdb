@@ -14,7 +14,34 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** in progress. Connection-URL parsing, driver loading and typed errors are done; `DatabaseConnector` is next. See [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** in progress. `connect()` and `checkHealth()` are done; `verify()`, `migrate()` and the migration generator are next. See [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Usage
+
+```ts
+import { DatabaseConnectionError, DatabaseConnector } from "@diadem/db";
+
+const connector = new DatabaseConnector();
+
+try {
+  const orm = await connector.connect({
+    url: process.env.DATABASE_URL!, // postgres://…, mariadb://… or sqlite:data/app.db
+    entities: [Author, Book],
+    retry: { attempts: 10, delayMs: 1_000 }, // optional; the default is a single attempt
+  });
+
+  // A normal MikroORM instance from here on.
+  const status = await connector.checkHealth(orm); // never throws
+  console.log(status.healthy ? "ok" : `${status.reason}: ${status.message}`);
+} catch (error: unknown) {
+  if (error instanceof DatabaseConnectionError) {
+    console.error(error.kind, error.message); // e.g. "authentication"; never contains the password
+  }
+  throw error;
+}
+```
+
+Connection URLs accept `?sslmode=disable|require|verify-full` (and `?schema=` for Postgres). Any other parameter is rejected rather than silently ignored. `connect()` never creates a missing database unless you pass `orm: { ensureDatabase: true }`.
 
 ## Requirements
 

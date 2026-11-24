@@ -177,6 +177,7 @@ export class ConnectionUrlParser {
       host: parsed.hostname,
       port: parsed.port === "" ? undefined : Number(parsed.port),
       user: parsed.username === "" ? undefined : ConnectionUrlParser.decode(parsed.username),
+      password: rawPassword === "" ? undefined : ConnectionUrlParser.decode(rawPassword),
       database: ConnectionUrlParser.databaseOf(parsed),
       tls: ConnectionUrlParser.tlsModeOf(params, label),
       clientUrl: clientUrl.href,

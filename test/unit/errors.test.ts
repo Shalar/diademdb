@@ -16,7 +16,7 @@ const cases = [
   ["UnsupportedConnectionUrlError", new UnsupportedConnectionUrlError("bad url")],
   ["DatabaseDriverMissingError", new DatabaseDriverMissingError("sqlite", "@mikro-orm/sqlite", "Install it.")],
   ["DatabaseDriverLoadError", new DatabaseDriverLoadError("mariadb", "@mikro-orm/mariadb", "broken", { cause })],
-  ["DatabaseConnectionError", new DatabaseConnectionError("postgresql", "unreachable", { cause })],
+  ["DatabaseConnectionError", new DatabaseConnectionError("postgresql", "unreachable", 3, "unreachable", { cause })],
   ["DatabaseMigrationError", new DatabaseMigrationError("sqlite", "Migration20261123000001_init", "failed")],
 ] as const;
 
@@ -29,14 +29,14 @@ describe("error hierarchy", () => {
   });
 
   it("subclasses can be told apart with instanceof", () => {
-    const error: unknown = new DatabaseConnectionError("postgresql", "unreachable");
+    const error: unknown = new DatabaseConnectionError("postgresql", "unreachable", 1, "unreachable");
     expect(error instanceof DatabaseConnectionError).toBe(true);
     expect(error instanceof DatabaseMigrationError).toBe(false);
   });
 
   it("attaches the sanitized cause only when one is given", () => {
-    expect(new DatabaseConnectionError("postgresql", "x", { cause }).cause).toBe(cause);
-    expect(new DatabaseConnectionError("postgresql", "x")).not.toHaveProperty("cause");
+    expect(new DatabaseConnectionError("postgresql", "unknown", 1, "x", { cause }).cause).toBe(cause);
+    expect(new DatabaseConnectionError("postgresql", "unknown", 1, "x")).not.toHaveProperty("cause");
   });
 
   it("exposes typed context fields", () => {

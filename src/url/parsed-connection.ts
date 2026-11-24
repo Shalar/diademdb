@@ -13,6 +13,8 @@ interface ServerConnectionBase {
   readonly host: string;
   readonly port: number | undefined;
   readonly user: string | undefined;
+  /** The decoded password. A secret: never log it, and never show it on a setup screen. */
+  readonly password: string | undefined;
   readonly database: string;
   readonly tls: TlsMode | undefined;
   /**

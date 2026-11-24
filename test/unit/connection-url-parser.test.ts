@@ -102,6 +102,7 @@ describe("ConnectionUrlParser: PostgreSQL and MariaDB fields", () => {
   it("decodes percent-encoded user, password and database names", () => {
     const target = asPostgres(parser.parse("postgres://us%40er:p%40ss%2Fw%3Ard@h/my%20db"));
     expect(target.user).toBe("us@er");
+    expect(target.password).toBe("p@ss/w:rd");
     expect(target.database).toBe("my db");
     expect(target.secrets).toEqual(expect.arrayContaining(["p%40ss%2Fw%3Ard", "p@ss/w:rd"]));
   });
