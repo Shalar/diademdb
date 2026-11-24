@@ -154,3 +154,24 @@ Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers
 - **Naming the failed migration:** the runner records the name from the Migrator's `migrating` event and clears it on `migrated`. Whatever's set when `up()` throws is the failed migration and goes into `DatabaseMigrationError.migrationName`. A missing folder or a bad `migrationsList` gives `migrationName: undefined` and says where it looked.
 - **Migration files are ESM `.js`.** Each `import`s `@mikro-orm/migrations`, so it must sit somewhere that package resolves from, i.e. inside the app. Tests therefore create temporary migration folders under the git-ignored `test/.tmp/`, not `/tmp`. From `/tmp` the import failed, which conveniently showed that the runner reports even that as a typed error naming the migration.
 - **Fresh databases per test:** `diadem_t_<random>` on Postgres and MariaDB (the MariaDB test user may create `diadem_%` databases, per `test/docker/mariadb-init.sql`), or a temp SQLite file. They're dropped in `afterEach`, and a check after the suite found none left behind.
+
+## 2026-11-23: Phase 6 (migration generator)
+
+- **Surface:**
+  - The programmatic `MigrationGenerator` and `runGenerateCli()` live in a separate `@diadem/db/generator` entry point, so apps never load dev tooling at runtime.
+  - The `diadem-db-generate` bin wraps `runGenerateCli()`: `--entities <module> --path <migrations> [--name <label>]`.
+  - The entities module must export an array as `entities` or as its default export.
+  - Entities must be classes or schemas, because the synchronous `new MikroORM()` used for offline generation can't do folder discovery.
+  - TypeScript entity modules need compiling first, or a TS loader.
+- **Offline, as the Phase 0 spike established.** Each dialect gets a sync `new MikroORM({ driver, dbName: placeholder, extensions: [Migrator] })` that never connects. `Migrator.create()` diffs entities against `<dialect>/.snapshot.json`, with an empty snapshot seeded when none exists. No database is involved at any point, and none of the generator tests start one. Only the apply-through-`migrate()` tests use databases.
+- **ESM output and identical names.** A custom `IMigrationGenerator`, returned by `esmMigrationGeneratorFor(className)`, overrides `generate()`. It writes `<ClassName>.js` as plain ESM under one class name built from a shared timestamp, so file name, class name and the migration's `name` match across all three dialects.
+- **Atomic "all three or none":**
+  - Each dialect is generated into `<basePath>/.diadem-staging-*/<dialect>/`, inside `basePath` so the renames stay on one filesystem.
+  - Files are moved into place only after all three succeed.
+  - If a move fails part-way, moved migrations are deleted, replaced snapshots are restored from backups, newly created dialect folders are removed, and `MigrationGenerationError` says nothing was changed.
+  - The staging folder is always deleted.
+  - Two tests prove it: one dialect's driver missing, and a read-only `sqlite/` folder making the *last* commit step fail. Both compare the full folder tree before and after.
+- **Changed from the original plan: dialects that disagree aren't an error.** A change can legitimately need SQL on some dialects only. A longer `varchar` alters the column on Postgres and MariaDB but is `text` either way on SQLite. The unaffected dialect gets a **no-op migration** (empty `up()`) with its snapshot left untouched, so every dialect folder lists the same migrations and `migrate()` stays in step. Only when *no* dialect has changes does the generator report `noChanges` and write nothing.
+- **Timestamp clashes** are rejected because migrations run in file-name order. The check runs only when there's something to write. Running it first wrongly rejected a no-change run within the same second as the previous migration, which a regression test now covers.
+- **Packaging:** with two library entry points, tsup without code splitting gave each entry its own copy of the error classes, so `instanceof DatabaseError` failed across them. Splitting is enabled for the library entries, and the bin is built separately with a shebang banner.
+- **End to end:** generated migrations for v1 → v2 → v3 entities apply through `migrate()` on fresh Postgres, MariaDB and SQLite databases, keeping data. Afterwards `schema.getUpdateSchemaSQL()` with the v3 entities is empty on all three, so the generated history reproduces the entity schema exactly.

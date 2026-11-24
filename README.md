@@ -14,7 +14,7 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** in progress. `connect()`, `checkHealth()`, `verify()` and `migrate()` are done; the development migration generator is next. See [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** feature-complete for the planned scope; hardening and a Verdaccio publish dry run are next. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Usage
 
@@ -58,6 +58,14 @@ Migrations belong to the app, with one subfolder per dialect:
 // migrations/postgresql/*.js, migrations/mariadb/*.js, migrations/sqlite/*.js
 const { applied } = await connector.migrate(orm, { basePath: "migrations" });
 ```
+
+Generate migrations during development, without a database. One file is written per dialect, all three or none:
+
+```sh
+npx diadem-db-generate --entities dist/entities.js --path migrations --name add_email
+```
+
+The generator is also available programmatically from `@diadem/db/generator`.
 
 Each migration runs in its own transaction, so a failure leaves every earlier migration applied and recorded on all three databases. The thrown `DatabaseMigrationError` names the migration that failed.
 

@@ -1,7 +1,7 @@
 /**
  * @diadem/db public entry point.
  *
- * The development-only migration generator is added in Phase 6. See docs/DECISIONS.md.
+ * The development-only migration generator is in `@diadem/db/generator`.
  */
 export { DatabaseConnector } from "./database-connector.js";
 export type { DatabaseConnectorOptions } from "./database-connector.js";
@@ -13,7 +13,7 @@ export type {
   HealthyStatus,
   UnhealthyStatus,
 } from "./connector-types.js";
-export type { PassThroughOrmOptions } from "./connection/mikro-orm-settings.js";
+export type { PassThroughOrmOptions, SqlOrmOptions } from "./connection/mikro-orm-settings.js";
 export type { ConnectionFailureKind } from "./connection/connection-failure.js";
 
 export type { MigrateOptions, MigrationResult, MigrationsByDialect } from "./migrations/migration-runner.js";
@@ -42,6 +42,7 @@ export {
   DatabaseDriverLoadError,
   DatabaseConnectionError,
   DatabaseMigrationError,
+  MigrationGenerationError,
   SanitizedError,
 } from "./errors.js";
 export type { DatabaseErrorOptions } from "./errors.js";

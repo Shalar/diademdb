@@ -93,6 +93,23 @@ export class DatabaseMigrationError extends DatabaseError {
 }
 
 /**
+ * The development migration generator could not produce migrations. When this is thrown,
+ * no files were written for any dialect.
+ */
+export class MigrationGenerationError extends DatabaseError {
+  public override name = "MigrationGenerationError";
+
+  public constructor(
+    /** The dialect that failed, or `undefined` for problems not specific to one dialect. */
+    public readonly dialect: Dialect | undefined,
+    message: string,
+    options?: DatabaseErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+
+/**
  * A secret-free copy of an error from a driver or MikroORM, used as the `cause` of
  * {@link DatabaseError}s. Keeps the original name, message, `code` and stack (all redacted),
  * but none of the original's other properties.
