@@ -14,7 +14,7 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** feature-complete for the planned scope and tested on PostgreSQL 15, MariaDB 10.11 and SQLite 3.53. Not yet published; see [docs/DECISIONS.md](docs/DECISIONS.md). See [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** feature-complete for the planned scope and tested on PostgreSQL 15, MariaDB 10.11 and SQLite 3.53. Not yet published; see [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Usage
 
@@ -89,8 +89,8 @@ npm run test:integration   # runs against Postgres, MariaDB and a temp SQLite fi
 npm run db:down
 ```
 
-The integration suite reads `DIADEM_TEST_PG_URL`, `DIADEM_TEST_PG_READONLY_URL`, `DIADEM_TEST_MARIADB_URL` and `DIADEM_TEST_MARIADB_READONLY_URL`. Each defaults to the matching service in `docker-compose.test.yml`.
+The integration suite reads `DIADEM_TEST_PG_URL`, `DIADEM_TEST_PG_READONLY_URL`, `DIADEM_TEST_MARIADB_URL`, `DIADEM_TEST_MARIADB_READONLY_URL` and `DIADEM_TEST_MARIADB_ROOT_URL`. Each defaults to the matching service in `docker-compose.test.yml`.
 
 ## Publishing
 
-During testing the package is published only to a local [Verdaccio](https://verdaccio.org) registry at `http://localhost:4873/`; this is set in `publishConfig`. A public npm release comes later, once the `@diadem` scope has been confirmed as available.
+During testing the package is published only to the private [Verdaccio](https://verdaccio.org) registry at `https://registry.example.invalid/`; this is set in `publishConfig`, so `npm publish` can't reach the public registry by accident. Installing apps need that registry configured for the `@diadem` scope, e.g. `@diadem:registry=https://registry.example.invalid/` in their `.npmrc`. A public npm release comes later, once the `@diadem` scope has been confirmed as available.

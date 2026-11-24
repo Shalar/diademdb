@@ -51,7 +51,7 @@ Generated DDL for the same entity: uuid PK, string, json, datetime, boolean.
   - `tsconfig.json` type-checks `src/`, `test/` and the config files, so compile-time assertions in tests are enforced by `npm run typecheck`. The earlier scaffold silently skipped them.
   - `tsconfig.build.json` covers `src/` only and is used by tsup for declarations.
 - **Integration databases via docker compose in CI too, not service containers.** Service containers can't mount the repo's init scripts, which create the read-only users the permission tests need. One compose file keeps local runs and CI identical.
-- **`publishConfig.registry` points at local Verdaccio**, so an accidental `npm publish` can't reach the public registry.
+- **`publishConfig.registry` points at the private Verdaccio** (`https://registry.example.invalid/`, changed from the original `http://localhost:4873/` placeholder), so an accidental `npm publish` can't reach the public registry.
 
 ## 2026-11-23: Phase 2 (URLs, drivers, errors, redaction)
 
@@ -194,5 +194,5 @@ Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers
   - Our `.d.ts` files type-check cleanly in a strict consumer with `skipLibCheck: false`.
   - MikroORM 7.2.8's own `EntitySerializer.d.ts` fails under `exactOptionalPropertyTypes` without `skipLibCheck`. A bare `import type { MikroORM } from '@mikro-orm/core'` reproduces it, so this is upstream. Apps using `exactOptionalPropertyTypes` need `skipLibCheck: true`, which this repo also uses.
 - **Not done:**
-  - **Verdaccio:** no local registry is running here. `publishConfig.registry` points at `http://localhost:4873/`, and the tarball check above covers what a registry install would exercise.
+  - **Verdaccio:** not published yet. `publishConfig.registry` now points at `https://registry.example.invalid/`. The tarball check above covers what a registry install would exercise.
   - ~~LICENSE file~~: added later (MIT, copyright Shalar).
