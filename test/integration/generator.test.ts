@@ -194,6 +194,7 @@ describe("MigrationGenerator", () => {
     expect(error).toBeInstanceOf(MigrationGenerationError);
     expect((error as MigrationGenerationError).dialect).toBe("mariadb");
     expect((error as MigrationGenerationError).message).toContain("npm install @mikro-orm/mariadb@");
+    expect((error as MigrationGenerationError).message).toContain("--dialects");
     expect(tree(basePath)).toEqual(before);
     expect(readdirSync(basePath).some((entry) => entry.startsWith(".diadem-staging-"))).toBe(false);
   });
@@ -224,6 +225,21 @@ describe("MigrationGenerator", () => {
     const basePath = newBase();
     await generator.generate({ entities: [authorEntity(1)], basePath, now: at(14) });
     expect(await generator.generate({ entities: [authorEntity(1)], basePath, now: at(14) })).toEqual({ status: "noChanges" });
+  });
+
+  it("generates only the requested dialects", async () => {
+    const basePath = newBase();
+    const result = expectCreated(
+      await generator.generate({ entities: [authorEntity(1)], basePath, dialects: ["sqlite", "postgresql"], now: at(15) }),
+    );
+    expect(result.migrations.map((m) => m.dialect)).toEqual(["postgresql", "sqlite"]);
+    expect(readdirSync(basePath).sort()).toEqual(["postgresql", "sqlite"]);
+  });
+
+  it.each([[[]], [["oracle"]]])("rejects dialects %j", async (dialects) => {
+    await expect(
+      generator.generate({ entities: [authorEntity(1)], basePath: newBase(), dialects: dialects as unknown as Dialect[] }),
+    ).rejects.toThrow(/non-empty subset/);
   });
 
   it.each(["has space", "dash-ed", "", "x".repeat(65)])("rejects the migration name %j", async (name) => {
@@ -318,6 +334,18 @@ describe("diadem-db-generate CLI", () => {
     const io = capture();
     expect(await runGenerateCli(args, { cwd: TEMP_ROOT, output: io.output })).toBe(exitCode);
     expect(io.errors.join("\n")).toMatch(message);
+  });
+
+  it("accepts --dialects", async () => {
+    const cwd = mkdtempSync(join(TEMP_ROOT, "cli-dialects-"));
+    try {
+      const io = capture();
+      const args = ["--entities", join(ENTITY_FIXTURES, "cli-notes.mjs"), "--path", "m", "--dialects", "sqlite"];
+      expect(await runGenerateCli(args, { cwd, output: io.output })).toBe(0);
+      expect(readdirSync(join(cwd, "m"))).toEqual(["sqlite"]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 
   it("prints usage for --help", async () => {

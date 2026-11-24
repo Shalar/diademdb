@@ -32,6 +32,12 @@ export const mariadbReadonlyUrl: string = fromEnv(
   "mariadb://diadem_readonly:readonly_test_pw@127.0.0.1:53306/diadem",
 );
 
+/** MariaDB root, for tests that must create users (the `diadem` user cannot). */
+export const mariadbRootUrl: string = fromEnv(
+  "DIADEM_TEST_MARIADB_ROOT_URL",
+  "mariadb://root:root_test_pw@127.0.0.1:53306/diadem",
+);
+
 /** Passwords used by the fixtures above, for redaction sweep tests. */
 export const knownPasswords: readonly string[] = ["diadem_test_pw", "readonly_test_pw", "root_test_pw"];
 

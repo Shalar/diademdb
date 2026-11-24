@@ -6,7 +6,7 @@ import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import type { PassThroughOrmOptions, SqlOrmOptions } from "../connection/mikro-orm-settings.js";
 import { DIALECTS, type Dialect } from "../dialect.js";
 import { DriverLoader } from "../drivers/driver-loader.js";
-import { MigrationGenerationError } from "../errors.js";
+import { DatabaseDriverMissingError, MigrationGenerationError } from "../errors.js";
 import { SecretRedactor } from "../security/secret-redactor.js";
 import { esmMigrationGeneratorFor, renderEsmMigration, type MigrationStatements } from "./esm-migration-file.js";
 
@@ -19,6 +19,12 @@ export interface GenerateMigrationsOptions {
   readonly name?: string;
   /** Other MikroORM options that affect generated SQL (e.g. `namingStrategy`), passed through unchanged. */
   readonly orm?: PassThroughOrmOptions;
+  /**
+   * The dialects to generate for. Default: all three. Every listed dialect's driver must be
+   * installed (as a devDependency is enough). Pass a subset only if the app deliberately
+   * supports fewer databases.
+   */
+  readonly dialects?: readonly Dialect[];
   /** Timestamp for the class name. Default: now. */
   readonly now?: Date;
 }
@@ -85,6 +91,7 @@ export class MigrationGenerator {
     if (options.name !== undefined && !NAME_PATTERN.test(options.name)) {
       throw new MigrationGenerationError(undefined, `The migration name must match ${String(NAME_PATTERN)}, got ${JSON.stringify(options.name)}.`);
     }
+    const dialects = MigrationGenerator.validateDialects(options.dialects ?? DIALECTS);
     const basePath = resolve(this.baseDirectory, options.basePath);
     const className = MigrationGenerator.classNameFor(options.now ?? new Date(), options.name);
 
@@ -93,7 +100,7 @@ export class MigrationGenerator {
     const staging = mkdtempSync(join(basePath, ".diadem-staging-"));
     try {
       const staged: StagedDialect[] = [];
-      for (const dialect of DIALECTS) {
+      for (const dialect of dialects) {
         staged.push(await this.stageDialect(dialect, basePath, staging, className, options));
       }
 
@@ -158,7 +165,11 @@ export class MigrationGenerator {
       };
     } catch (error: unknown) {
       const cause = new SecretRedactor().sanitize(error);
-      throw new MigrationGenerationError(dialect, `Could not generate the ${dialect} migration: ${cause.message}`, { cause });
+      const hint =
+        error instanceof DatabaseDriverMissingError
+          ? " The generator needs every target dialect's driver, as a devDependency is enough; to target fewer databases, pass dialects (--dialects)."
+          : "";
+      throw new MigrationGenerationError(dialect, `Could not generate the ${dialect} migration: ${cause.message}${hint}`, { cause });
     } finally {
       await orm?.close(true).catch(() => undefined);
     }
@@ -217,6 +228,18 @@ export class MigrationGenerator {
       const cause = new SecretRedactor().sanitize(error);
       throw new MigrationGenerationError(undefined, `Could not write the migrations; nothing was changed: ${cause.message}`, { cause });
     }
+  }
+
+  private static validateDialects(dialects: readonly Dialect[]): readonly Dialect[] {
+    const unique = DIALECTS.filter((d) => dialects.includes(d));
+    const unknown = dialects.filter((d) => !DIALECTS.includes(d));
+    if (unknown.length > 0 || unique.length === 0) {
+      throw new MigrationGenerationError(
+        undefined,
+        `dialects must be a non-empty subset of ${DIALECTS.join(", ")}, got ${JSON.stringify(dialects)}.`,
+      );
+    }
+    return unique;
   }
 
   private static classNameFor(now: Date, name: string | undefined): string {

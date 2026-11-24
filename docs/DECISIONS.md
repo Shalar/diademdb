@@ -175,3 +175,24 @@ Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers
 - **Timestamp clashes** are rejected because migrations run in file-name order. The check runs only when there's something to write. Running it first wrongly rejected a no-change run within the same second as the previous migration, which a regression test now covers.
 - **Packaging:** with two library entry points, tsup without code splitting gave each entry its own copy of the error classes, so `instanceof DatabaseError` failed across them. Splitting is enabled for the library entries, and the bin is built separately with a shebang banner.
 - **End to end:** generated migrations for v1 → v2 → v3 entities apply through `migrate()` on fresh Postgres, MariaDB and SQLite databases, keeping data. Afterwards `schema.getUpdateSchemaSQL()` with the v3 entities is empty on all three, so the generated history reproduces the entity schema exactly.
+
+## 2026-11-23: Phase 7 (hardening and packaging)
+
+- **Secret sweep** (`test/integration/secret-sweep.test.ts`):
+  - A real login per server whose password needs percent-encoding (`p@ss:w/rd%#?&é$x`) goes through every public path: successful connect (with MikroORM `debug` logging captured), verify (valid, unreachable, missing database, higher minimum), connect failures (unreachable, missing database, TLS required, the password pasted as a query parameter), an unhealthy health check, and a migration whose error message embeds the full URL.
+  - Each output's message, stack, own properties and cause chain are checked for the raw, encoded and double-encoded password.
+  - The detector was confirmed by a throwaway copy of the test with a deliberate canary leak, which failed on both dialects.
+  - This also proves special-character passwords authenticate end to end, from URL parser to explicit driver `password`.
+- **Packaging, checked from an `npm pack` tarball** installed into a fresh consumer project outside the repo, with *only* `@mikro-orm/{core,sql,migrations,sqlite}`:
+  - generate, verify, connect, migrate, ORM save/read and health all work;
+  - a Postgres URL raises `DatabaseDriverMissingError` with the exact install command;
+  - `verify()` reports it as `connection: failed (driver)`;
+  - the `diadem-db-generate` bin is linked and runs;
+  - the tarball holds 13 files (73 kB): `dist/`, README and `package.json`.
+- **The generator takes `dialects` / `--dialects`.** The smoke test showed generation needs every target dialect's driver. That's right for `@diadem` apps, which support all three (drivers as devDependencies). An app that deliberately supports fewer can pass a subset, and the missing-driver error now says so.
+- **Types:**
+  - Our `.d.ts` files type-check cleanly in a strict consumer with `skipLibCheck: false`.
+  - MikroORM 7.2.8's own `EntitySerializer.d.ts` fails under `exactOptionalPropertyTypes` without `skipLibCheck`. A bare `import type { MikroORM } from '@mikro-orm/core'` reproduces it, so this is upstream. Apps using `exactOptionalPropertyTypes` need `skipLibCheck: true`, which this repo also uses.
+- **Not done:**
+  - **Verdaccio:** no local registry is running here. `publishConfig.registry` points at `http://localhost:4873/`, and the tarball check above covers what a registry install would exercise.
+  - **LICENSE file:** `package.json` says MIT, but there's no LICENSE file. The copyright holder is the owner's decision.

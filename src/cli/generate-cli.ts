@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import type { SqlOrmOptions } from "../connection/mikro-orm-settings.js";
+import type { Dialect } from "../dialect.js";
 import { DatabaseError } from "../errors.js";
 import { MigrationGenerator } from "../generator/migration-generator.js";
 
@@ -26,13 +27,14 @@ Options:
                        Point it at compiled JavaScript, or run this command under a TypeScript loader.
   --path <migrations>  The app's migrations base path; each dialect gets a subfolder.
   --name <label>       Optional label, e.g. add_email (letters, digits, underscores).
+  --dialects <list>    Comma-separated subset of postgresql,mariadb,sqlite. Default: all three.
   --help               Show this help.`;
 
 /** Runs the generator command. Returns the process exit code. Never throws. */
 export async function runGenerateCli(argv: readonly string[], environment: CliEnvironment): Promise<number> {
   const { output } = environment;
 
-  let values: { entities?: string; path?: string; name?: string; help?: boolean };
+  let values: { entities?: string; path?: string; name?: string; dialects?: string; help?: boolean };
   try {
     ({ values } = parseArgs({
       args: [...argv],
@@ -40,6 +42,7 @@ export async function runGenerateCli(argv: readonly string[], environment: CliEn
         entities: { type: "string" },
         path: { type: "string" },
         name: { type: "string" },
+        dialects: { type: "string" },
         help: { type: "boolean" },
       },
       strict: true,
@@ -73,6 +76,7 @@ export async function runGenerateCli(argv: readonly string[], environment: CliEn
       entities,
       basePath: values.path,
       ...(values.name === undefined ? {} : { name: values.name }),
+      ...(values.dialects === undefined ? {} : { dialects: values.dialects.split(",").map((d) => d.trim()) as Dialect[] }),
     });
     if (result.status === "noChanges") {
       output.stdout("No schema changes; no migrations written.");

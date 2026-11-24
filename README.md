@@ -14,7 +14,7 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** feature-complete for the planned scope; hardening and a Verdaccio publish dry run are next. See [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** feature-complete for the planned scope and tested on PostgreSQL 15, MariaDB 10.11 and SQLite 3.53. Not yet published; see [docs/DECISIONS.md](docs/DECISIONS.md). See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Usage
 
@@ -65,7 +65,7 @@ Generate migrations during development, without a database. One file is written 
 npx diadem-db-generate --entities dist/entities.js --path migrations --name add_email
 ```
 
-The generator is also available programmatically from `@diadem/db/generator`.
+The generator needs every target dialect's driver installed (devDependencies are enough). Pass `--dialects sqlite,postgresql` to target fewer. It is also available programmatically from `@diadem/db/generator`.
 
 Each migration runs in its own transaction, so a failure leaves every earlier migration applied and recorded on all three databases. The thrown `DatabaseMigrationError` names the migration that failed.
 
@@ -76,6 +76,7 @@ Connection URLs accept `?sslmode=disable|require|verify-full` (and `?schema=` fo
 - Node.js ≥ 22.17, ESM only. Both requirements come from MikroORM v7.
 - `@mikro-orm/core`, `@mikro-orm/sql` and `@mikro-orm/migrations`.
 - The driver for each database you support: `@mikro-orm/postgresql`, `@mikro-orm/mariadb` and/or `@mikro-orm/sqlite`. All `@mikro-orm/*` packages must be the same exact version.
+- With `exactOptionalPropertyTypes`, set `skipLibCheck: true`: MikroORM 7.2.8's own declarations don't compile under that flag.
 
 ## Development
 
