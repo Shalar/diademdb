@@ -1,0 +1,42 @@
+# Test databases for the integration suite only (`npm run db:up`).
+# Versions are the package's default minimums, so the suite proves the floor works.
+# Host ports are non-standard to avoid clashing with databases already on the machine.
+name: diadem-db-test
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: diadem
+      POSTGRES_PASSWORD: diadem_test_pw
+      POSTGRES_DB: diadem
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ./test/docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diadem -d diadem"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: root_test_pw
+      MARIADB_DATABASE: diadem
+      MARIADB_USER: diadem
+      MARIADB_PASSWORD: diadem_test_pw
+    ports:
+      - "127.0.0.1:53306:3306"
+    volumes:
+      - ./test/docker/mariadb-init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/mysql

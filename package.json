@@ -1,0 +1,84 @@
+{
+  "name": "@diadem/db",
+  "version": "0.1.0",
+  "description": "Connects @diadem apps to PostgreSQL, MariaDB or SQLite via MikroORM: connection-string driver selection, setup verification, health checks and per-dialect migrations.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:all": "vitest run",
+    "test:watch": "vitest --project unit",
+    "db:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "db:down": "docker compose -f docker-compose.test.yml down -v",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "keywords": [
+    "mikro-orm",
+    "postgresql",
+    "mariadb",
+    "sqlite",
+    "migrations",
+    "health-check"
+  ],
+  "peerDependencies": {
+    "@mikro-orm/core": "^7.2.8",
+    "@mikro-orm/sql": "^7.2.8",
+    "@mikro-orm/migrations": "^7.2.8",
+    "@mikro-orm/postgresql": "^7.2.8",
+    "@mikro-orm/mariadb": "^7.2.8",
+    "@mikro-orm/sqlite": "^7.2.8"
+  },
+  "peerDependenciesMeta": {
+    "@mikro-orm/postgresql": {
+      "optional": true
+    },
+    "@mikro-orm/mariadb": {
+      "optional": true
+    },
+    "@mikro-orm/sqlite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@mikro-orm/core": "7.2.8",
+    "@mikro-orm/mariadb": "7.2.8",
+    "@mikro-orm/migrations": "7.2.8",
+    "@mikro-orm/postgresql": "7.2.8",
+    "@mikro-orm/sql": "7.2.8",
+    "@mikro-orm/sqlite": "7.2.8",
+    "@types/node": "22.20.5",
+    "eslint": "10.14.0",
+    "tsup": "9.0.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.1.0"
+  },
+  "publishConfig": {
+    "registry": "http://localhost:4873/"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
