@@ -194,5 +194,8 @@ Test technique: `test/support/tcp-proxy.ts` sits in front of the real containers
   - Our `.d.ts` files type-check cleanly in a strict consumer with `skipLibCheck: false`.
   - MikroORM 7.2.8's own `EntitySerializer.d.ts` fails under `exactOptionalPropertyTypes` without `skipLibCheck`. A bare `import type { MikroORM } from '@mikro-orm/core'` reproduces it, so this is upstream. Apps using `exactOptionalPropertyTypes` need `skipLibCheck: true`, which this repo also uses.
 - **Not done:**
-  - **Verdaccio:** not published yet. `publishConfig.registry` now points at `https://registry.example.invalid/`. The tarball check above covers what a registry install would exercise.
+  - **Verdaccio:** 0.1.0 was published on 2026-11-24 and verified by installing it into a fresh consumer (bin linked, `verify()` passes).
+    - The registry has **no working npmjs uplink**: `@mikro-orm/*` and unscoped packages such as `kysely` return "does not exist on uplink".
+    - Consumers must keep public npm as their default registry and scope only `@diadem` to Verdaccio.
+    - The publish warning about `bin` was only npm normalizing `./dist/cli.js` to `dist/cli.js` (applied via `npm pkg fix`); the published manifest kept the bin.
   - ~~LICENSE file~~: added later (MIT, copyright Shalar).
