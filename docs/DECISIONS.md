@@ -238,5 +238,7 @@ Boolean filters, NULL filters, ordering and range queries on timestamps behave i
 ## 2026-11-25: npm scope renamed to `@diademwom`
 
 - The package is now `@diademwom/db`, and consumers scope `@diademwom` to Verdaccio.
-- 0.1.0 exists on Verdaccio only under the old name `@diadem/db`. Entries above keep the name that was current when they were written.
+- `@diademwom/db@0.1.0` was published to Verdaccio on 2026-11-25. Before publishing, the integration suite passed on all three dialects, and the package was installed into a fresh consumer (`verify()` passes, bin linked).
+- `@diadem/db` was unpublished from Verdaccio the same day, and the `@diadem` scope was removed from the maintainer's `.npmrc`.
+- Entries above keep the name that was current when they were written.
 - Unchanged: the `diadem-db-generate` bin, runtime identifiers (lock names, the `diadem_verify_` scratch table, `.diadem-staging-`) and test infrastructure names.
