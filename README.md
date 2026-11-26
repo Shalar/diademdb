@@ -1,6 +1,6 @@
-# @diadem/db
+# @diademwom/db
 
-Connects `@diadem` apps to PostgreSQL, MariaDB or SQLite through [MikroORM](https://mikro-orm.io).
+Connects `@diademwom` apps to PostgreSQL, MariaDB or SQLite through [MikroORM](https://mikro-orm.io).
 
 Given a connection string, it:
 
@@ -19,7 +19,7 @@ The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM 
 ## Usage
 
 ```ts
-import { DatabaseConnectionError, DatabaseConnector } from "@diadem/db";
+import { DatabaseConnectionError, DatabaseConnector } from "@diademwom/db";
 
 const connector = new DatabaseConnector();
 
@@ -72,7 +72,7 @@ Generate migrations during development, without a database. One file is written 
 npx diadem-db-generate --entities dist/entities.js --path migrations --name add_email
 ```
 
-The generator needs every target dialect's driver installed (devDependencies are enough). Pass `--dialects sqlite,postgresql` to target fewer. It is also available programmatically from `@diadem/db/generator`.
+The generator needs every target dialect's driver installed (devDependencies are enough). Pass `--dialects sqlite,postgresql` to target fewer. It is also available programmatically from `@diademwom/db/generator`.
 
 Each migration runs in its own transaction, so a failure leaves every earlier migration applied and recorded on all three databases. The thrown `DatabaseMigrationError` names the migration that failed.
 
@@ -102,11 +102,11 @@ The integration suite reads `DIADEM_TEST_PG_URL`, `DIADEM_TEST_PG_READONLY_URL`,
 
 ## Publishing
 
-During testing the package is published only to the private [Verdaccio](https://verdaccio.org) registry at `https://registry.example.invalid/`; this is set in `publishConfig`, so `npm publish` can't reach the public registry by accident. Installing apps need only the `@diadem` scope pointed at it:
+During testing the package is published only to the private [Verdaccio](https://verdaccio.org) registry at `https://registry.example.invalid/`; this is set in `publishConfig`, so `npm publish` can't reach the public registry by accident. Installing apps need only the `@diademwom` scope pointed at it:
 
 ```ini
 # .npmrc
-@diadem:registry=https://registry.example.invalid/
+@diademwom:registry=https://registry.example.invalid/
 ```
 
-Leave the default registry on public npm. The Verdaccio currently has no npmjs uplink, so routing everything through it fails for `@mikro-orm/*` and their dependencies. A public npm release comes later, once the `@diadem` scope has been confirmed as available.
+Leave the default registry on public npm. The Verdaccio currently has no npmjs uplink, so routing everything through it fails for `@mikro-orm/*` and their dependencies. A public npm release comes later, once the `@diademwom` scope has been confirmed as available.

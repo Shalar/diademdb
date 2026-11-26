@@ -36,7 +36,7 @@ const DRIVER_DIALECTS: Readonly<Record<string, Dialect>> = {
 };
 
 /**
- * Connects @diadem apps to PostgreSQL, MariaDB or SQLite and hands back a normal MikroORM
+ * Connects @diademwom apps to PostgreSQL, MariaDB or SQLite and hands back a normal MikroORM
  * instance. After `connect()` returns, use MikroORM directly. This class doesn't wrap it.
  */
 export class DatabaseConnector {

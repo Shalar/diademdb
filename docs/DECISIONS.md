@@ -235,3 +235,8 @@ Boolean filters, NULL filters, ordering and range queries on timestamps behave i
   - `lockTimeoutMs` defaults to 60 000. A timeout throws `DatabaseMigrationError` and applies nothing.
 - **Verification:** the rollback and lock integration tests in `test/integration/migrate.test.ts` cover default, `to`, `all`, an unknown `to`, a failing `down()`, concurrent `migrate()` calls, a lock held elsewhere timing out, and SQLite stale-lock takeover.
 
+## 2026-11-25: npm scope renamed to `@diademwom`
+
+- The package is now `@diademwom/db`, and consumers scope `@diademwom` to Verdaccio.
+- 0.1.0 exists on Verdaccio only under the old name `@diadem/db`. Entries above keep the name that was current when they were written.
+- Unchanged: the `diadem-db-generate` bin, runtime identifiers (lock names, the `diadem_verify_` scratch table, `.diadem-staging-`) and test infrastructure names.

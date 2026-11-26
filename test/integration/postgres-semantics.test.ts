@@ -9,7 +9,7 @@ import { MigrationGenerator } from "../../src/generator.js";
 import { createFreshDatabase } from "../support/fresh-databases.js";
 
 /**
- * The original goal of @diadem/db: describe a table once with PostgreSQL semantics
+ * The original goal of @diademwom/db: describe a table once with PostgreSQL semantics
  * (UUID keys, JSONB, TIMESTAMPTZ, real booleans, NUMERIC, NULL) and store it on SQLite, or
  * MariaDB, without the app noticing. MikroORM's portable types are written once and give
  * native Postgres types on Postgres and the closest equivalent elsewhere.

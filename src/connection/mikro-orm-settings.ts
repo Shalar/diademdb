@@ -7,7 +7,7 @@ import type { ConnectionTarget, MariaDbConnectionTarget, PostgreSqlConnectionTar
 export type SqlOrmOptions = Partial<Options<AbstractSqlDriver>>;
 
 /**
- * Options set by @diadem/db from the connection URL. Callers can't override them through
+ * Options set by @diademwom/db from the connection URL. Callers can't override them through
  * `ConnectOptions.orm`, because the URL is the single source of truth for where to connect.
  */
 export type ConnectionOwnedOption =

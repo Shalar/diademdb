@@ -1,7 +1,7 @@
 /**
- * @diadem/db public entry point.
+ * @diademwom/db public entry point.
  *
- * The development-only migration generator is in `@diadem/db/generator`.
+ * The development-only migration generator is in `@diademwom/db/generator`.
  */
 export { DatabaseConnector } from "./database-connector.js";
 export type { DatabaseConnectorOptions } from "./database-connector.js";

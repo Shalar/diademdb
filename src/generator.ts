@@ -1,5 +1,5 @@
 /**
- * `@diadem/db/generator`: the development-only migration generator. Kept out of the main
+ * `@diademwom/db/generator`: the development-only migration generator. Kept out of the main
  * entry point so apps don't load it at runtime.
  */
 export { MigrationGenerator, SNAPSHOT_FILE } from "./generator/migration-generator.js";

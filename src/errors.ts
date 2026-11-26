@@ -2,7 +2,7 @@ import type { ConnectionFailureKind } from "./connection/connection-failure.js";
 import type { Dialect } from "./dialect.js";
 
 /**
- * Typed errors thrown by @diadem/db. Narrow with `instanceof`:
+ * Typed errors thrown by @diademwom/db. Narrow with `instanceof`:
  *
  * ```ts
  * try { await connector.connect(options); }
@@ -19,7 +19,7 @@ export interface DatabaseErrorOptions {
   readonly cause?: Error;
 }
 
-/** Base class for every error thrown by @diadem/db. */
+/** Base class for every error thrown by @diademwom/db. */
 export class DatabaseError extends Error {
   public override name = "DatabaseError";
 
