@@ -221,3 +221,17 @@ Boolean filters, NULL filters, ordering and range queries on timestamps behave i
 - Postgres and MariaDB return all values exactly.
 - Apps needing exact amounts (money) on SQLite should store integer minor units (`bigint` cents) or a string. A custom MikroORM type that maps to `text` on SQLite only is possible, but it would break numeric ordering and aggregation there. That's an app-level choice, so the package doesn't impose it.
 - A test documents the current behaviour, so a change in MikroORM or SQLite would be noticed.
+
+## 2026-11-25: rollback() and a migration lock
+
+- **`rollback()`** reverts with each migration's `down()`, using the same sources (`basePath` / `migrationsList`) and per-migration transactions as `migrate()`.
+  - By default it reverts the most recent migration. `to` reverts everything applied after the named migration and keeps that migration, which matches MikroORM 7.2.8's `filterDown`. `all: true` reverts everything.
+  - A `to` that has not been applied is rejected before anything is reverted. MikroORM would otherwise revert everything.
+  - A failing `down()` throws `DatabaseMigrationError` naming that migration. It stays recorded.
+- **A database lock around every run.** MikroORM's Migrator takes no lock, so app instances starting together could apply the same migration twice.
+  - **Postgres:** `pg_try_advisory_lock` with a constant key, polled. Advisory locks belong to a session, so the lock is held on a dedicated pool connection. It is released at the end of the run, or server-side if that connection drops.
+  - **MariaDB:** `GET_LOCK` on a dedicated connection. Lock names are server-wide, so the name includes the database (hashed when it exceeds 64 characters).
+  - **SQLite:** a lock file `<db>.migration-lock`, created with `O_EXCL`, plus an in-process queue, since a file can't tell two ORMs in one process apart. A file whose owner pid on this host has exited, or that is older than ten minutes, is taken over. In-memory databases are private to one connection and take no lock.
+  - `lockTimeoutMs` defaults to 60 000. A timeout throws `DatabaseMigrationError` and applies nothing.
+- **Verification:** the rollback and lock integration tests in `test/integration/migrate.test.ts` cover default, `to`, `all`, an unknown `to`, a failing `down()`, concurrent `migrate()` calls, a lock held elsewhere timing out, and SQLite stale-lock takeover.
+

@@ -16,7 +16,14 @@ export type {
 export type { PassThroughOrmOptions, SqlOrmOptions } from "./connection/mikro-orm-settings.js";
 export type { ConnectionFailureKind } from "./connection/connection-failure.js";
 
-export type { MigrateOptions, MigrationResult, MigrationsByDialect } from "./migrations/migration-runner.js";
+export type {
+  MigrateOptions,
+  MigrationResult,
+  MigrationsByDialect,
+  MigrationSource,
+  RollbackOptions,
+  RollbackResult,
+} from "./migrations/migration-runner.js";
 
 export { DEFAULT_MINIMUM_VERSIONS } from "./verification/verification-types.js";
 export type {

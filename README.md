@@ -57,7 +57,14 @@ Migrations belong to the app, with one subfolder per dialect:
 ```ts
 // migrations/postgresql/*.js, migrations/mariadb/*.js, migrations/sqlite/*.js
 const { applied } = await connector.migrate(orm, { basePath: "migrations" });
+
+// Revert with each migration's down(): the most recent one, everything after a named one, or all.
+await connector.rollback(orm, { basePath: "migrations" });
+await connector.rollback(orm, { basePath: "migrations", to: "Migration20261123000001_create_notes" });
+await connector.rollback(orm, { basePath: "migrations", all: true });
 ```
+
+`migrate()` and `rollback()` hold a database lock while they run, so app instances starting together never apply the same migration twice. A second instance waits up to `lockTimeoutMs` (default 60 000) and then throws `DatabaseMigrationError`.
 
 Generate migrations during development, without a database. One file is written per dialect, all three or none:
 

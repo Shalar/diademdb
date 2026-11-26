@@ -1,10 +1,13 @@
+import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { MikroORM } from "@mikro-orm/core";
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DIALECTS, DatabaseConnector, DatabaseMigrationError, type Dialect } from "../../src/index.js";
+import { POSTGRES_LOCK_KEYS, mariaDbLockName, sqliteLockPath } from "../../src/migrations/migration-lock.js";
 import { createFreshDatabase, type FreshDatabase } from "../support/fresh-databases.js";
 import * as TestDatabases from "../support/test-databases.js";
 
@@ -172,5 +175,190 @@ describe("migrate() with migrationsList", () => {
       await orm.close(true);
     }
     expect(existsSync(FIXTURES)).toBe(true);
+  });
+});
+
+/** Writes a migration whose `up()` is harmless and whose `down()` fails. */
+function writeUndroppable(basePath: string, dialect: Dialect, name: string): void {
+  writeFileSync(
+    join(basePath, dialect, `${name}.js`),
+    `import { Migration } from '@mikro-orm/migrations';
+export class ${name} extends Migration {
+  name = '${name}';
+  async up() { this.addSql('select 1'); }
+  async down() { this.addSql('select * from diadem_no_such_table'); }
+}
+`,
+  );
+}
+
+async function caught(promise: Promise<unknown>): Promise<unknown> {
+  return promise.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+}
+
+describe.each(DIALECTS)("rollback() on %s", (dialect) => {
+  let database: FreshDatabase;
+  let orm: MikroORM<AbstractSqlDriver>;
+  let basePath: string;
+
+  beforeEach(async () => {
+    database = await createFreshDatabase(dialect);
+    orm = await connector.connect({ url: database.url, entities: [], orm: NO_ENTITIES });
+    basePath = migrationsBase(dialect, [CREATE_NOTES, ADD_PINNED]);
+  });
+
+  afterEach(async () => {
+    await orm.close(true);
+    await database.dispose();
+    rmSync(basePath, { recursive: true, force: true });
+  });
+
+  it("reverts only the most recent migration by default", async () => {
+    await connector.migrate(orm, { basePath });
+    const result = await connector.rollback(orm, { basePath });
+
+    expect(result).toEqual({ dialect, reverted: [ADD_PINNED], source: join(basePath, dialect) });
+    expect(await executedMigrations(orm)).toEqual([CREATE_NOTES]);
+    await orm.em.getConnection().execute("insert into diadem_mig_note (body) values ('still here')", [], "run");
+  });
+
+  it("with `to`, reverts every later migration and keeps the named one", async () => {
+    await connector.migrate(orm, { basePath });
+    expect((await connector.rollback(orm, { basePath, to: CREATE_NOTES })).reverted).toEqual([ADD_PINNED]);
+    expect(await executedMigrations(orm)).toEqual([CREATE_NOTES]);
+  });
+
+  it("with `all: true`, reverts everything, newest first", async () => {
+    await connector.migrate(orm, { basePath });
+    expect((await connector.rollback(orm, { basePath, all: true })).reverted).toEqual([ADD_PINNED, CREATE_NOTES]);
+    expect(await executedMigrations(orm)).toEqual([]);
+    await expect(rows(orm, "select * from diadem_mig_note")).rejects.toThrow();
+  });
+
+  it("rejects a `to` that has not been applied, reverting nothing", async () => {
+    await connector.migrate(orm, { basePath });
+    const missing = "Migration20991231000000_never";
+    const error = await caught(connector.rollback(orm, { basePath, to: missing }));
+
+    expect(error).toBeInstanceOf(DatabaseMigrationError);
+    expect((error as DatabaseMigrationError).message).toContain(`Cannot roll back to "${missing}"`);
+    expect(await executedMigrations(orm)).toEqual([CREATE_NOTES, ADD_PINNED]);
+  });
+
+  it("reverts nothing on a database without migrations", async () => {
+    expect((await connector.rollback(orm, { basePath })).reverted).toEqual([]);
+  });
+
+  it("throws a typed error naming the migration whose down() failed, keeping it recorded", async () => {
+    const broken = "Migration20261123000003_undroppable";
+    writeUndroppable(basePath, dialect, broken);
+    await connector.migrate(orm, { basePath });
+
+    const error = await caught(connector.rollback(orm, { basePath }));
+
+    expect(error).toBeInstanceOf(DatabaseMigrationError);
+    expect((error as DatabaseMigrationError).migrationName).toBe(broken);
+    expect((error as DatabaseMigrationError).message).toContain(`Migration "${broken}" could not be reverted on ${dialect}`);
+    expect(await executedMigrations(orm)).toEqual([CREATE_NOTES, ADD_PINNED, broken]);
+  });
+});
+
+describe.each(DIALECTS)("migration lock on %s", (dialect) => {
+  let database: FreshDatabase;
+  const orms: MikroORM<AbstractSqlDriver>[] = [];
+  let basePath: string;
+
+  async function open(): Promise<MikroORM<AbstractSqlDriver>> {
+    const orm = await connector.connect({ url: database.url, entities: [], orm: NO_ENTITIES });
+    orms.push(orm);
+    return orm;
+  }
+
+  beforeEach(async () => {
+    database = await createFreshDatabase(dialect);
+    basePath = migrationsBase(dialect, [CREATE_NOTES, ADD_PINNED]);
+  });
+
+  afterEach(async () => {
+    for (const orm of orms.splice(0)) {
+      await orm.close(true);
+    }
+    await database.dispose();
+    rmSync(basePath, { recursive: true, force: true });
+  });
+
+  /** Takes the migration lock from outside `migrate()`; the returned function releases it. */
+  async function holdLock(): Promise<() => Promise<void>> {
+    if (dialect === "sqlite") {
+      const path = sqliteLockPath(String((await open()).config.get("dbName")));
+      writeFileSync(path, JSON.stringify({ pid: process.pid, host: hostname(), acquiredAt: Date.now() }));
+      return () => {
+        rmSync(path, { force: true });
+        return Promise.resolve();
+      };
+    }
+    const holder = await connector.connect({ url: database.url, entities: [], orm: NO_ENTITIES });
+    const sql =
+      dialect === "postgresql"
+        ? `select pg_advisory_lock(${String(POSTGRES_LOCK_KEYS[0])}, ${String(POSTGRES_LOCK_KEYS[1])})`
+        : `select get_lock('${mariaDbLockName(String(holder.config.get("dbName")))}', 0)`;
+    await holder.em.getConnection().execute(sql);
+    // Closing the holder's connections releases the session lock server-side.
+    return () => holder.close(true);
+  }
+
+  it("applies each migration once when two instances migrate at the same time", async () => {
+    const [first, second] = [await open(), await open()];
+    const results = await Promise.all([connector.migrate(first, { basePath }), connector.migrate(second, { basePath })]);
+
+    expect(results.flatMap((r) => r.applied).sort()).toEqual([CREATE_NOTES, ADD_PINNED]);
+    expect(await executedMigrations(first)).toEqual([CREATE_NOTES, ADD_PINNED]);
+  });
+
+  it("times out with a typed error, applying nothing, while another process holds the lock", async () => {
+    const release = await holdLock();
+    const orm = await open();
+    try {
+      const error = await caught(connector.migrate(orm, { basePath, lockTimeoutMs: 300 }));
+      expect(error).toBeInstanceOf(DatabaseMigrationError);
+      expect((error as DatabaseMigrationError).message).toMatch(/Timed out after 300 ms/);
+    } finally {
+      await release();
+    }
+    expect((await connector.migrate(orm, { basePath })).applied).toEqual([CREATE_NOTES, ADD_PINNED]);
+  });
+
+  if (dialect === "sqlite") {
+    it("takes over a lock file left by a process that has exited, and removes its own", async () => {
+      const orm = await open();
+      const path = sqliteLockPath(String(orm.config.get("dbName")));
+      const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+      writeFileSync(path, JSON.stringify({ pid: dead, host: hostname(), acquiredAt: Date.now() }));
+
+      expect((await connector.migrate(orm, { basePath, lockTimeoutMs: 2_000 })).applied).toEqual([CREATE_NOTES, ADD_PINNED]);
+      expect(existsSync(path)).toBe(false);
+    });
+
+    it("takes over a lock file older than ten minutes", async () => {
+      const orm = await open();
+      const path = sqliteLockPath(String(orm.config.get("dbName")));
+      writeFileSync(path, JSON.stringify({ pid: process.pid, host: hostname(), acquiredAt: Date.now() - 11 * 60_000 }));
+
+      expect((await connector.migrate(orm, { basePath, lockTimeoutMs: 2_000 })).applied).toEqual([CREATE_NOTES, ADD_PINNED]);
+    });
+  }
+});
+
+describe("lockTimeoutMs", () => {
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("rejects %s", async (lockTimeoutMs) => {
+    const orm = await connector.connect({ url: "sqlite::memory:", entities: [], orm: NO_ENTITIES });
+    try {
+      await expect(connector.migrate(orm, { migrationsList: { sqlite: [] }, lockTimeoutMs })).rejects.toThrow(RangeError);
+    } finally {
+      await orm.close(true);
+    }
   });
 });

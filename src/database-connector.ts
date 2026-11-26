@@ -7,7 +7,13 @@ import type { ConnectOptions, HealthCheckOptions, HealthStatus, RetryPolicy } fr
 import type { Dialect } from "./dialect.js";
 import { DriverLoader } from "./drivers/driver-loader.js";
 import { DatabaseConnectionError, DatabaseError } from "./errors.js";
-import { MigrationRunner, type MigrateOptions, type MigrationResult } from "./migrations/migration-runner.js";
+import {
+  MigrationRunner,
+  type MigrateOptions,
+  type MigrationResult,
+  type RollbackOptions,
+  type RollbackResult,
+} from "./migrations/migration-runner.js";
 import { SecretRedactor } from "./security/secret-redactor.js";
 import { ConnectionUrlParser } from "./url/connection-url-parser.js";
 import { DatabaseVerifier } from "./verification/database-verifier.js";
@@ -66,6 +72,24 @@ export class DatabaseConnector {
       throw new DatabaseError("migrate() needs an ORM using the PostgreSQL, MariaDB or SQLite driver.");
     }
     return this.migrationRunner.migrate(orm, dialect, options, known?.redactor ?? DatabaseConnector.redactorFor(orm));
+  }
+
+  /**
+   * Reverts applied migrations with each migration's `down()`. By default only the most recent
+   * one; `to` keeps the named migration and reverts everything after it; `all: true`
+   * reverts everything. Uses the same per-migration transactions and database lock as
+   * `migrate()`.
+   *
+   * @throws {DatabaseMigrationError} naming the migration that could not be reverted, or if
+   *   `to` names a migration that has not been applied.
+   */
+  public async rollback(orm: MikroORM<AbstractSqlDriver>, options: RollbackOptions): Promise<RollbackResult> {
+    const known = this.connected.get(orm);
+    const dialect = known?.dialect ?? DatabaseConnector.dialectOf(orm);
+    if (dialect === undefined) {
+      throw new DatabaseError("rollback() needs an ORM using the PostgreSQL, MariaDB or SQLite driver.");
+    }
+    return this.migrationRunner.rollback(orm, dialect, options, known?.redactor ?? DatabaseConnector.redactorFor(orm));
   }
 
   /**
