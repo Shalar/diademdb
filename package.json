@@ -1,12 +1,16 @@
 {
   "name": "@diademwom/db",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connects @diademwom apps to PostgreSQL, MariaDB or SQLite via MikroORM: connection-string driver selection, setup verification, health checks and per-dialect migrations.",
   "license": "MIT",
   "author": "Shalar",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Shalar/diademdb.git"
+  },
+  "homepage": "https://github.com/Shalar/diademdb#readme",
+  "bugs": {
+    "url": "https://github.com/Shalar/diademdb/issues"
   },
   "type": "module",
   "sideEffects": [
@@ -33,6 +37,7 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
@@ -46,7 +51,8 @@
     "test:watch": "vitest --project unit",
     "db:up": "docker compose -f docker-compose.test.yml up -d --wait",
     "db:down": "docker compose -f docker-compose.test.yml down -v",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "prepublishOnly": "npm run check"
   },
   "keywords": [
     "mikro-orm",
@@ -91,7 +97,7 @@
     "vitest": "5.1.0"
   },
   "publishConfig": {
-    "registry": "https://registry.example.invalid/"
+    "access": "public"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

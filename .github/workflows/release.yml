@@ -1,0 +1,31 @@
+name: Release
+
+# Publishes to npmjs when a version tag (v1.2.3) is pushed, using npm trusted publishing:
+# no token is stored; npm checks this workflow's identity and adds provenance automatically.
+# Set it up once per package on npmjs.com: Settings -> Trusted publishing -> GitHub Actions,
+# repository Shalar/diademdb, workflow release.yml.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install --global npm@11
+      - run: npm ci
+      - name: The tag must match package.json
+        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npm publish --provenance --access public

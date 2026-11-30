@@ -14,7 +14,7 @@ interface PackageManifest {
   readonly peerDependenciesMeta?: Readonly<Record<string, { readonly optional?: boolean }>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
   readonly dependencies?: Readonly<Record<string, string>>;
-  readonly publishConfig?: { readonly registry?: string };
+  readonly publishConfig?: { readonly registry?: string; readonly access?: string };
 }
 
 const manifest = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as PackageManifest;
@@ -48,8 +48,9 @@ describe("package manifest", () => {
     }
   });
 
-  it("publishes only to the private Verdaccio registry, never the public npm registry", () => {
-    expect(manifest.publishConfig?.registry).toBe("https://registry.example.invalid/");
+  it("publishes publicly to the default (npmjs) registry", () => {
+    expect(manifest.publishConfig?.access).toBe("public");
+    expect(manifest.publishConfig?.registry).toBeUndefined();
   });
 
   it("makes the three drivers optional peers and has no runtime dependencies", () => {

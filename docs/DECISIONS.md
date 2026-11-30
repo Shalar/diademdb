@@ -51,7 +51,7 @@ Generated DDL for the same entity: uuid PK, string, json, datetime, boolean.
   - `tsconfig.json` type-checks `src/`, `test/` and the config files, so compile-time assertions in tests are enforced by `npm run typecheck`. The earlier scaffold silently skipped them.
   - `tsconfig.build.json` covers `src/` only and is used by tsup for declarations.
 - **Integration databases via docker compose in CI too, not service containers.** Service containers can't mount the repo's init scripts, which create the read-only users the permission tests need. One compose file keeps local runs and CI identical.
-- **`publishConfig.registry` points at the private Verdaccio** (`https://registry.example.invalid/`, changed from the original `http://localhost:4873/` placeholder), so an accidental `npm publish` can't reach the public registry.
+- **`publishConfig.registry` points at a private Verdaccio** (changed from the original `http://localhost:4873/` placeholder), so an accidental `npm publish` can't reach the public registry. (Superseded on 2026-11-29: the package is now public on npmjs.)
 
 ## 2026-11-23: Phase 2 (URLs, drivers, errors, redaction)
 
@@ -242,3 +242,9 @@ Boolean filters, NULL filters, ordering and range queries on timestamps behave i
 - `@diadem/db` was unpublished from Verdaccio the same day, and the `@diadem` scope was removed from the maintainer's `.npmrc`.
 - Entries above keep the name that was current when they were written.
 - Unchanged: the `diadem-db-generate` bin, runtime identifiers (lock names, the `diadem_verify_` scratch table, `.diadem-staging-`) and test infrastructure names.
+
+## 2026-11-29: public release on npmjs
+
+- 0.1.1 is the first public release. `publishConfig` is now `{ "access": "public" }` with no registry, so `npm publish` goes to npmjs.
+- Releases come from `.github/workflows/release.yml` on a `v*` tag, using npm trusted publishing (OIDC from GitHub Actions, provenance attached, no stored token). `prepublishOnly` runs `npm run check`.
+- Consumers no longer need any registry setting for `@diademwom`.

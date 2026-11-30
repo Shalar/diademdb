@@ -14,7 +14,15 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** 0.1.0 is published to the private Verdaccio registry (see [Publishing](#publishing)). Tested on PostgreSQL 15, MariaDB 10.11 and SQLite 3.53; design notes are in [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** 0.1.1 is the first public release on npmjs (see [Publishing](#publishing)). Tested on PostgreSQL 15, MariaDB 10.11 and SQLite 3.53; design notes are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Install
+
+```sh
+npm install @diademwom/db @mikro-orm/core @mikro-orm/sql @mikro-orm/migrations @mikro-orm/postgresql
+```
+
+Add the driver for each database you support (`@mikro-orm/postgresql`, `@mikro-orm/mariadb`, `@mikro-orm/sqlite`); see [Requirements](#requirements).
 
 ## Usage
 
@@ -102,11 +110,4 @@ The integration suite reads `DIADEM_TEST_PG_URL`, `DIADEM_TEST_PG_READONLY_URL`,
 
 ## Publishing
 
-During testing the package is published only to the private [Verdaccio](https://verdaccio.org) registry at `https://registry.example.invalid/`; this is set in `publishConfig`, so `npm publish` can't reach the public registry by accident. Installing apps need only the `@diademwom` scope pointed at it:
-
-```ini
-# .npmrc
-@diademwom:registry=https://registry.example.invalid/
-```
-
-Leave the default registry on public npm. The Verdaccio currently has no npmjs uplink, so routing everything through it fails for `@mikro-orm/*` and their dependencies. A public npm release comes later, once the `@diademwom` scope has been confirmed as available.
+Releases go to npmjs from GitHub Actions: pushing a `v*` tag that matches `package.json` runs `.github/workflows/release.yml`, which publishes with npm trusted publishing (no stored token) and provenance. `prepublishOnly` runs `npm run check` first. Release notes are in [CHANGELOG.md](CHANGELOG.md).
