@@ -139,7 +139,7 @@ export class MigrationGenerator {
     try {
       const { driver } = await this.driverLoader.load(dialect);
       // The synchronous constructor never connects. With a snapshot present, Migrator.create()
-      // diffs entity metadata against it offline (see docs/DECISIONS.md).
+      // diffs entity metadata against it offline (see docs/DESIGN.md).
       orm = new MikroORM<AbstractSqlDriver>({
         ...options.orm,
         driver,

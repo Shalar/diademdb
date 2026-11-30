@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guards packaging decisions recorded in docs/DECISIONS.md. MikroORM v7 drivers peer-depend
+ * Guards packaging decisions recorded in docs/DESIGN.md. MikroORM v7 drivers peer-depend
  * on @mikro-orm/core at an *exact* version, so every @mikro-orm package we develop against
  * must be pinned to the same version, and our peer ranges must start at it.
  */

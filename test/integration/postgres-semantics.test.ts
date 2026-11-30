@@ -224,7 +224,7 @@ describe("what SQLite actually stores", () => {
   it("KNOWN LIMITATION: stores numeric/decimal as floating point, losing precision", async () => {
     // Postgres numeric and MariaDB decimal are exact. SQLite gives numeric(p,s) NUMERIC
     // affinity, which converts the value to a float (REAL, or INTEGER when it fits). Exact amounts (e.g. money) need a different
-    // representation on SQLite, such as integer minor units. See docs/DECISIONS.md.
+    // representation on SQLite, such as integer minor units. See docs/DESIGN.md.
     const orm = await connector.connect({ url: "sqlite::memory:", entities: [AuditLogEntity] });
     try {
       await connector.migrate(orm, { basePath });

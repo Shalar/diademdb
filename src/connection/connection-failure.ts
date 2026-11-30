@@ -41,7 +41,7 @@ interface Rule {
 /**
  * Ordered: the first rule that matches any error in the chain wins. Codes come from `pg`
  * (SQLSTATE), `mysql2` (symbolic codes), Node's `net`/`tls`/`dns`, and `better-sqlite3`.
- * Shapes were recorded against Postgres 15 and MariaDB 10.11 (see docs/DECISIONS.md).
+ * Shapes were recorded against Postgres 15 and MariaDB 10.11 (see docs/DESIGN.md).
  */
 const RULES: readonly Rule[] = [
   {

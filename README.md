@@ -14,7 +14,7 @@ A development command generates migrations for all three dialects at once.
 
 The package doesn't wrap MikroORM. After `connect()` returns, apps use MikroORM directly. Entities, config storage, setup screens and app features belong to the apps.
 
-> **Status:** 0.1.1 is the first public release on npmjs (see [Publishing](#publishing)). Tested on PostgreSQL 15, MariaDB 10.11 and SQLite 3.53; design notes are in [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Status:** 0.1.1 is the first public release on npmjs (see [Publishing](#publishing)). Tested on PostgreSQL 15, MariaDB 10.11 and SQLite 3.53; design notes are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Install
 
