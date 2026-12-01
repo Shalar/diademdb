@@ -1,6 +1,6 @@
 {
   "name": "@diademwom/db",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Connects @diademwom apps to PostgreSQL, MariaDB or SQLite via MikroORM: connection-string driver selection, setup verification, health checks and per-dialect migrations.",
   "license": "MIT",
   "author": "Shalar",

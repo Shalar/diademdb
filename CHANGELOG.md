@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- First release published from GitHub Actions with npm trusted publishing (provenance attached).
+- The design notes are now docs/DESIGN.md, organised by topic. No code changes.
+
 ## 0.1.1
 
 First public release on npmjs.
